@@ -64,8 +64,8 @@ interface DiscordMember {
 export type Fetcher = typeof fetch;
 
 /**
- * Tauscht den Code gegen ein Token, prüft die Mitgliedschaft auf dem Server und gibt die Sitzungsdaten zurück.
- * Das Zugriffstoken wird nur dafür benutzt und nie gespeichert. Kein Mitglied: null.
+ * Tauscht den Code gegen ein Token, prüft Mitgliedschaft und Zugangsrolle auf dem Server und gibt die Sitzungsdaten zurück.
+ * Das Zugriffstoken wird nur dafür benutzt und nie gespeichert. Ohne Mitgliedschaft oder Rolle: null.
  */
 export async function memberFromCode(config: Config, code: string, fetcher: Fetcher = fetch): Promise<Session | null> {
   const tokenResponse = await fetcher(`${DISCORD_API}/oauth2/token`, {
@@ -88,6 +88,7 @@ export async function memberFromCode(config: Config, code: string, fetcher: Fetc
   if (memberResponse.status === 404 || memberResponse.status === 403) return null;
   if (!memberResponse.ok) throw new Error(`Mitgliedschaft nicht lesbar (${memberResponse.status}).`);
   const member = await memberResponse.json() as DiscordMember;
+  if (!member.roles.includes(config.memberRoleId)) return null;
   return {
     discordId: member.user.id,
     displayName: (member.nick ?? member.user.global_name ?? member.user.username).slice(0, 100),

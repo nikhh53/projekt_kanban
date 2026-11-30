@@ -2,6 +2,7 @@ export interface Config {
   clientId: string;
   clientSecret: string;
   guildId: string;
+  memberRoleId: string;
   adminRoleId: string;
   publicUrl: string;
   port: number;
@@ -28,6 +29,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     clientId: snowflake(env, "DISCORD_CLIENT_ID"),
     clientSecret: required(env, "DISCORD_CLIENT_SECRET"),
     guildId: snowflake(env, "DISCORD_GUILD_ID"),
+    memberRoleId: snowflake(env, "MEMBER_ROLE_ID"),
     adminRoleId: snowflake(env, "ADMIN_ROLE_ID"),
     publicUrl,
     port: Number(env.PORT ?? 4000),

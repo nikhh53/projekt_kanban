@@ -73,7 +73,7 @@ async function api<T = unknown>(method: string, url: string, body?: unknown): Pr
 let toastTimer: number | undefined;
 function toast(message: string, isError = true): void {
   document.querySelector(".toast")?.remove();
-  const node = el("div", { class: `toast${isError ? " error" : ""}`, role: "status" }, message);
+  const node = el("div", { class: `toast${isError ? " is-error" : ""}`, role: "status" }, message);
   document.body.append(node);
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => node.remove(), 5000);
@@ -97,9 +97,13 @@ function openDialog(className: string): HTMLDialogElement {
 }
 
 function dialogHeader(label: string, title: string, dialog: HTMLDialogElement): HTMLElement {
-  const close = el("button", { type: "button", class: "icon-button", "aria-label": "Schließen" }, "×");
+  const close = el("button", { type: "button", class: "dialog-close", "aria-label": "Dialog schließen" }, "×");
   close.addEventListener("click", () => dialog.close());
   return el("header", { class: "dialog-header" }, el("div", {}, el("span", { class: "eyebrow" }, label), el("h2", {}, title)), close);
+}
+
+function sectionHeader(label: string, title: string, count?: string): HTMLElement {
+  return el("header", { class: "section-header" }, el("div", {}, el("span", { class: "eyebrow" }, label), el("strong", {}, title)), count ? el("b", {}, count) : null);
 }
 
 function button(label: string, kind: "primary" | "secondary" | "danger", type: "button" | "submit" = "button"): HTMLButtonElement {
@@ -113,63 +117,69 @@ function renderBoard(): void {
   if (!app) return;
   const open = board.cards.filter((card) => card.status !== "DONE").length;
   const critical = board.cards.filter((card) => card.deadline.state === "critical").length;
+  const online = document.getElementById("live")?.classList.contains("is-offline") !== true;
 
-  const add = button("＋ Aufgabe", "primary");
-  add.addEventListener("click", () => openForm(null));
-  const logout = button("Abmelden", "secondary");
+  const add = button("＋ Task hinzufügen", "primary");
+  add.addEventListener("click", () => openForm());
+  const logout = el("button", { type: "button", class: "logout" }, "Abmelden");
   logout.addEventListener("click", async () => {
     await api("POST", "/logout").catch(() => undefined);
     location.reload();
   });
-  const header = el("header", { class: "toolbar" },
-    el("h1", {}, "Projekt Fahrschulsim"),
+  const topbar = el("header", { class: "topbar" },
+    el("strong", {}, "Projekt Fahrschulsim"),
+    el("div", {}, el("span", {}, board.me.name), logout));
+  const toolbar = el("header", { class: "toolbar" },
+    el("div", {}, el("p", { class: "eyebrow" }, "PROJEKT FAHRSCHULSIM · LIVE"), el("h1", {}, "Aufgaben")),
     el("div", { class: "toolbar-summary" },
       el("span", {}, el("b", {}, String(open)), " offen"),
       el("span", { class: critical ? "has-critical" : "" }, el("b", {}, String(critical)), " kritisch"),
-      el("span", { class: "live", id: "live", title: "Änderungen anderer erscheinen sofort" }, el("i"), "Live"),
-      add,
-      el("span", { class: "user" }, board.me.name),
-      logout));
+      el("span", { class: `live-indicator${online ? "" : " is-offline"}`, id: "live" }, el("i"), "Live"),
+      add));
   const legend = el("div", { class: "legend", "aria-label": "Terminstatus" },
     el("span", { class: "safe" }, el("i"), "Mehr als 3 Tage"),
     el("span", { class: "soon" }, el("i"), "1–3 Tage"),
     el("span", { class: "critical" }, el("i"), "Heute / überfällig"),
     el("span", { class: "none" }, el("i"), "Ohne Termin"));
-  const columns = el("main", { class: "board" }, ...COLUMNS.map((column) => renderColumn(column.status, column.label)));
-  app.replaceChildren(header, legend, columns);
+  const columns = el("main", { class: "board" }, ...COLUMNS.map((column, index) => renderColumn(column.status, column.label, index + 1)));
+  app.replaceChildren(topbar, el("div", { class: "workspace" }, toolbar, legend, columns));
 }
 
-function renderColumn(status: Status, label: string): HTMLElement {
+function renderColumn(status: Status, label: string, index: number): HTMLElement {
   const cards = board.cards.filter((card) => card.status === status).sort((a, b) => a.position - b.position);
   const zone = el("div", { class: "dropzone", "data-status": status },
     ...cards.map(renderCard),
-    cards.length === 0 ? el("div", { class: "column-empty" }, "Aufgabe hier ablegen") : null);
+    cards.length === 0 ? emptyColumn() : null);
   zone.addEventListener("dragover", (event) => {
     if (!dragging) return;
     event.preventDefault();
-    zone.classList.add("over");
+    zone.classList.add("is-drop-target");
     zone.querySelector(".column-empty")?.remove();
-    const dragged = zone.ownerDocument.querySelector(".card.dragging");
+    const dragged = zone.ownerDocument.querySelector(".card.is-dragging");
     const after = cardAfter(zone, event.clientY);
     if (dragged) zone.insertBefore(dragged, after);
   });
   zone.addEventListener("dragleave", (event) => {
-    if (!zone.contains(event.relatedTarget as Node | null)) zone.classList.remove("over");
+    if (!zone.contains(event.relatedTarget as Node | null)) zone.classList.remove("is-drop-target");
   });
   zone.addEventListener("drop", (event) => {
     event.preventDefault();
-    zone.classList.remove("over");
+    zone.classList.remove("is-drop-target");
     if (!dragging) return;
     const id = dragging.id;
     const position = [...zone.querySelectorAll<HTMLElement>(".card")].findIndex((node) => Number(node.dataset.id) === id);
     void moveCard(id, status, Math.max(0, position));
   });
   return el("section", { class: "column" },
-    el("header", { class: "column-header" }, el("strong", {}, label), el("b", {}, String(cards.length))), zone);
+    el("header", {}, el("div", {}, el("span", {}, String(index).padStart(2, "0")), el("strong", {}, label)), el("b", {}, String(cards.length))), zone);
+}
+
+function emptyColumn(): HTMLElement {
+  return el("div", { class: "column-empty" }, el("span", {}, "＋"), "Task hier ablegen");
 }
 
 function cardAfter(zone: HTMLElement, y: number): Element | null {
-  const others = [...zone.querySelectorAll<HTMLElement>(".card:not(.dragging)")];
+  const others = [...zone.querySelectorAll<HTMLElement>(".card:not(.is-dragging)")];
   return others.find((node) => {
     const box = node.getBoundingClientRect();
     return y < box.top + box.height / 2;
@@ -187,12 +197,14 @@ async function moveCard(id: number, status: Status, position: number): Promise<v
 
 function renderCard(card: Card): HTMLElement {
   const preview = card.attachments[0];
+  const more = el("button", { type: "button", "aria-label": "Aufgabe öffnen" }, "•••");
+  more.addEventListener("click", (event) => { event.stopPropagation(); openDetail(card.id); });
   const node = el("article", {
     class: "card", draggable: "true", tabindex: 0, role: "button", "data-id": card.id,
     "data-priority": card.priority, "data-deadline": card.deadline.state,
     "aria-label": `Aufgabe ${card.title} öffnen`
   },
-    el("div", { class: "card-top" }, el("span", { class: "priority" }, PRIORITIES[card.priority]), el("span", { class: "card-id" }, `#${card.id}`)),
+    el("div", { class: "card-top" }, el("span", { class: "priority" }, PRIORITIES[card.priority]), el("span", { class: "card-id" }, `#${card.id}`), more),
     el("h3", {}, card.title),
     card.description ? el("p", {}, card.description) : null,
     preview ? el("div", { class: "card-image" },
@@ -207,11 +219,11 @@ function renderCard(card: Card): HTMLElement {
     dragging = { id: card.id };
     event.dataTransfer?.setData("text/plain", String(card.id));
     if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
-    window.setTimeout(() => node.classList.add("dragging"), 0);
+    window.setTimeout(() => node.classList.add("is-dragging"), 0);
   });
   node.addEventListener("dragend", () => {
     dragging = null;
-    node.classList.remove("dragging");
+    node.classList.remove("is-dragging");
     if (reloadAfterDrag) { reloadAfterDrag = false; void load(); } else renderBoard();
   });
   return node;
@@ -231,9 +243,9 @@ function select(name: string, options: Array<[string, string]>, current: string)
 
 function cardForm(card: Card | null): HTMLFormElement {
   const assignees: Array<[string, string]> = [["", "Nicht zugewiesen"], ...board.users.map((user): [string, string] => [user.id, user.name])];
-  return el("form", { class: "form-grid" },
+  return el("form", { class: "dialog-grid" },
     field("Titel", el("input", { name: "title", maxlength: 140, required: true, value: card?.title ?? "", placeholder: "Was muss erledigt werden?" }), true),
-    field("Beschreibung", Object.assign(el("textarea", { name: "description", maxlength: 2000, placeholder: "Ziel, Kontext und woran man merkt, dass es fertig ist" }), { value: card?.description ?? "" }), true),
+    field("Beschreibung", Object.assign(el("textarea", { name: "description", maxlength: 2000, placeholder: "Ziel, Kontext und Akzeptanzkriterien" }), { value: card?.description ?? "" }), true),
     field("Status", select("status", COLUMNS.map((column): [string, string] => [column.status, column.label]), card?.status ?? "BACKLOG")),
     field("Priorität", select("priority", Object.entries(PRIORITIES), card?.priority ?? "NORMAL")),
     field("Zugewiesen an", select("assigneeId", assignees, card?.assigneeId ?? "")),
@@ -244,12 +256,12 @@ function formData(form: HTMLFormElement): Record<string, string> {
   return Object.fromEntries([...new FormData(form).entries()].map(([key, value]) => [key, String(value)]));
 }
 
-function openForm(card: Card | null): void {
-  const dialog = openDialog("dialog");
-  const form = cardForm(card);
+function openForm(): void {
+  const dialog = openDialog("modal");
+  const form = cardForm(null);
   const cancel = button("Abbrechen", "secondary");
   cancel.addEventListener("click", () => dialog.close());
-  const save = button("Aufgabe erstellen", "primary", "submit");
+  const save = button("Task erstellen", "primary", "submit");
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     save.disabled = true;
@@ -262,7 +274,8 @@ function openForm(card: Card | null): void {
       save.disabled = false;
     }
   });
-  dialog.append(dialogHeader("NEUE AUFGABE", "Aufgabe hinzufügen", dialog), form, el("footer", { class: "dialog-footer" }, cancel, save));
+  form.append(el("footer", { class: "dialog-footer" }, cancel, save));
+  dialog.append(dialogHeader("NEUE AUFGABE", "Task hinzufügen", dialog), form);
 }
 
 function historyValue(field: string, value: unknown): string {
@@ -273,19 +286,24 @@ function historyValue(field: string, value: unknown): string {
 }
 
 function historyList(entries: HistoryEntry[]): HTMLElement {
-  if (entries.length === 0) return el("p", { class: "muted" }, "Noch keine Änderungen.");
-  return el("ol", { class: "history" }, ...entries.map((entry) => el("li", {},
-    el("div", { class: "history-head" }, el("strong", {}, HISTORY_LABELS[entry.action] ?? entry.action), el("span", {}, `von ${entry.actorName}`),
-      el("time", { datetime: entry.createdAt }, formatDate(entry.createdAt))),
-    el("ul", {}, ...Object.entries(entry.changes).map(([name, change]) => el("li", {},
+  if (entries.length === 0) return el("div", { class: "history-empty" }, "Für diese Aufgabe besteht noch keine Änderungshistorie.");
+  return el("ol", { class: "history" }, ...entries.map((entry) => {
+    const rows = Object.entries(entry.changes).map(([name, change]) => el("li", {},
       el("strong", {}, FIELD_LABELS[name] ?? name),
-      " ",
-      Object.hasOwn(change, "before") ? `${historyValue(name, change.before)} → ` : "",
-      historyValue(name, change.after)))))));
+      el("div", {},
+        Object.hasOwn(change, "before") ? el("span", {}, historyValue(name, change.before)) : null,
+        Object.hasOwn(change, "before") ? el("b", {}, "→") : null,
+        el("span", {}, historyValue(name, change.after)))));
+    return el("li", {}, el("i"), el("article", {},
+      el("header", {},
+        el("div", {}, el("strong", {}, HISTORY_LABELS[entry.action] ?? entry.action), el("span", {}, `von ${entry.actorName}`)),
+        el("time", { datetime: entry.createdAt }, formatDate(entry.createdAt))),
+      rows.length ? el("ul", {}, ...rows) : el("p", {}, "Keine zusätzlichen Felddaten.")));
+  }));
 }
 
 function imageGrid(card: Card, removable: boolean, onRemoved?: () => void): HTMLElement {
-  if (card.attachments.length === 0) return el("div", { class: "muted" }, "Noch keine Bilder.");
+  if (card.attachments.length === 0) return el("div", { class: "image-grid" }, el("div", { class: "image-empty" }, "Noch keine Bilder hinterlegt."));
   return el("div", { class: "image-grid" }, ...card.attachments.map((image) => {
     const preview = el("button", { type: "button", class: "image-preview", "aria-label": `${image.originalName} vergrößern` },
       el("img", { src: mediaUrl(image), alt: image.originalName, loading: "lazy" }));
@@ -307,8 +325,8 @@ function imageGrid(card: Card, removable: boolean, onRemoved?: () => void): HTML
 }
 
 function openDetail(id: number): void {
-  const dialog = openDialog("dialog wide");
-  const body = el("div", { class: "dialog-body" });
+  const dialog = openDialog("modal detail");
+  const body = el("div", { class: "dialog-shell" });
   dialog.append(body);
   let editing = false;
 
@@ -323,10 +341,10 @@ function openDetail(id: number): void {
     edit.addEventListener("click", () => { editing = true; render(); });
     const close = button("Schließen", "secondary");
     close.addEventListener("click", () => dialog.close());
-    const historyBox = el("div", {}, el("p", { class: "muted" }, "Lädt …"));
+    const historyBox = el("div", {}, el("div", { class: "history-empty" }, "Lädt …"));
     void api<{ history: HistoryEntry[] }>("GET", `/api/cards/${id}/history`)
       .then((data) => historyBox.replaceChildren(historyList(data.history)))
-      .catch(() => historyBox.replaceChildren(el("p", { class: "muted" }, "Der Verlauf konnte nicht geladen werden.")));
+      .catch(() => historyBox.replaceChildren(el("div", { class: "history-empty" }, "Der Verlauf konnte nicht geladen werden.")));
     const facts: Array<[string, string]> = [
       ["Status", STATUS_LABELS[card.status] ?? card.status], ["Priorität", PRIORITIES[card.priority]],
       ["Zuweisung", card.assignee ?? "Nicht zugewiesen"], ["Fälligkeit", card.dueDate ?? "Ohne Termin"],
@@ -334,18 +352,22 @@ function openDetail(id: number): void {
     ];
     body.replaceChildren(
       dialogHeader(`AUFGABE #${card.id}`, card.title, dialog),
-      el("p", { class: "description" }, card.description || "Keine Beschreibung."),
-      el("dl", { class: "facts" }, ...facts.map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value)))),
-      el("h3", {}, "Bilder"), imageGrid(card, false),
-      el("h3", {}, "Änderungsverlauf"), historyBox,
-      el("footer", { class: "dialog-footer" }, close, edit));
+      el("section", { class: "detail-view" },
+        el("div", { class: "detail-summary" },
+          el("p", {}, card.description || "Keine ausführliche Beschreibung hinterlegt."),
+          el("dl", {}, ...facts.map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value))))),
+        el("section", {}, sectionHeader("REFERENZEN", "Aufgabenbilder"), imageGrid(card, false)),
+        el("section", {}, sectionHeader("AKTIVITÄT", "Änderungsverlauf"), historyBox),
+        el("footer", { class: "dialog-footer" }, close, edit)));
   };
 
   const renderEdit = (card: Card): void => {
     const form = cardForm(card);
+    form.id = `edit-form-${id}`;
     const back = button("Zurück", "secondary");
     back.addEventListener("click", () => { editing = false; render(); });
     const save = button("Änderungen speichern", "primary", "submit");
+    save.setAttribute("form", form.id);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       save.disabled = true;
@@ -360,8 +382,8 @@ function openDetail(id: number): void {
       }
     });
     const files = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", multiple: true, required: true });
-    const upload = el("form", { class: "upload" }, el("label", {}, "Bilder auswählen", files), button("Hochladen", "secondary", "submit"),
-      el("small", {}, `PNG, JPG, WebP oder GIF · höchstens 6 pro Upload · 8 MiB je Bild · ${card.attachments.length}/12 Bilder`));
+    const upload = el("form", { class: "upload" }, el("label", {}, el("span", {}, "Bilder auswählen"), files), button("Hochladen", "secondary", "submit"),
+      el("small", {}, "PNG, JPG, WebP oder GIF · maximal 6 pro Upload · 8 MiB je Datei"));
     upload.addEventListener("submit", async (event) => {
       event.preventDefault();
       const data = new FormData();
@@ -374,7 +396,7 @@ function openDetail(id: number): void {
     });
     const footer = el("footer", { class: "dialog-footer" });
     if (board.me.isAdmin) {
-      const remove = button("Aufgabe löschen", "danger");
+      const remove = button("Task löschen", "danger");
       remove.addEventListener("click", async () => {
         if (!confirm(`Aufgabe „${card.title}“ wirklich löschen?`)) return;
         try {
@@ -387,8 +409,10 @@ function openDetail(id: number): void {
     }
     footer.append(back, save);
     body.replaceChildren(
-      dialogHeader(`AUFGABE #${card.id}`, card.title, dialog), form,
-      el("h3", {}, "Bilder"), imageGrid(card, true, render), upload, footer);
+      dialogHeader(`AUFGABE #${card.id}`, card.title, dialog),
+      el("section", { class: "edit-view" }, form,
+        el("section", {}, sectionHeader("REFERENZEN & SCREENSHOTS", "Aufgabenbilder", `${card.attachments.length}/12`), imageGrid(card, true, render), upload),
+        footer));
   };
 
   refreshDialog = () => { if (!editing) render(); else toast("Diese Aufgabe wurde von jemand anderem geändert.", false); };
@@ -414,9 +438,14 @@ function openLightbox(src: string, name: string): void {
   stage.addEventListener("dblclick", reset);
   stage.addEventListener("pointerdown", (event) => {
     stage.setPointerCapture(event.pointerId);
+    stage.classList.add("is-panning");
     const startX = event.clientX - x, startY = event.clientY - y;
     const move = (next: PointerEvent): void => { x = next.clientX - startX; y = next.clientY - startY; apply(); };
-    const stop = (): void => { stage.removeEventListener("pointermove", move); stage.removeEventListener("pointerup", stop); };
+    const stop = (): void => {
+      stage.classList.remove("is-panning");
+      stage.removeEventListener("pointermove", move);
+      stage.removeEventListener("pointerup", stop);
+    };
     stage.addEventListener("pointermove", move);
     stage.addEventListener("pointerup", stop);
   });
@@ -425,10 +454,11 @@ function openLightbox(src: string, name: string): void {
     node.addEventListener("click", action);
     return node;
   };
-  const close = el("button", { type: "button", class: "icon-button lightbox-close", "aria-label": "Schließen" }, "×");
+  const close = el("button", { type: "button", class: "lightbox-close", "aria-label": "Bildansicht schließen" }, "×");
   close.addEventListener("click", () => dialog.close());
-  dialog.append(close, stage, el("div", { class: "lightbox-bar" }, el("p", {}, name),
-    el("div", {}, control("−", () => zoom(1 / 1.25)), output, control("+", () => zoom(1.25)), control("Einpassen", reset))));
+  dialog.append(close, stage, el("div", { class: "lightbox-hud" },
+    el("div", { class: "lightbox-meta" }, el("p", {}, name), el("small", {}, "Mausrad: zoomen · linke Maustaste: verschieben · Doppelklick: einpassen")),
+    el("div", { class: "lightbox-controls" }, control("−", () => zoom(1 / 1.25)), output, control("+", () => zoom(1.25)), control("Einpassen", reset))));
   document.body.append(dialog);
   dialog.showModal();
 }
@@ -450,7 +480,7 @@ async function load(): Promise<void> {
 
 function connectLive(): void {
   const source = new EventSource("/api/events");
-  const indicator = (online: boolean): void => { document.getElementById("live")?.classList.toggle("offline", !online); };
+  const indicator = (online: boolean): void => { document.getElementById("live")?.classList.toggle("is-offline", !online); };
   source.addEventListener("open", () => { indicator(true); void load(); });
   source.addEventListener("message", () => void load());
   source.addEventListener("error", () => indicator(false));

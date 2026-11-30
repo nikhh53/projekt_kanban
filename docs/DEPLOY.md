@@ -11,7 +11,7 @@ Im Developer Portal die Anwendung des Klassenbots öffnen, dann **OAuth2**:
 1. Unter **Redirects** hinzufügen: `https://projekt-fahrschulsim.nq-development.de/auth/callback`
 2. **Client Secret** zeigen (bei Bedarf neu erzeugen) und für Schritt 3 bereithalten. Der Bot-Token wird nicht gebraucht.
 
-Die Server-ID ist die des Umschulungs-Servers, die Admin-Rolle (`ADMIN_ROLE_ID`) die Rolle, die Aufgaben löschen darf
+Die Server-ID ist die des Umschulungs-Servers. `MEMBER_ROLE_ID` ist die Rolle, die das Board öffnen darf (`1576924975359594567`), die Admin-Rolle (`ADMIN_ROLE_ID`) die Rolle, die Aufgaben löschen darf
 (beim Klassenbot ist das `1483005007765831781`).
 
 ## 2. DNS

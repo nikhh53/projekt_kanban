@@ -16,7 +16,7 @@ let app;
 
 const config = {
   clientId: "100000000000000001", clientSecret: "geheim", guildId: "100000000000000002",
-  adminRoleId: "100000000000000003", publicUrl: "https://board.test", port: 0,
+  memberRoleId: "100000000000000004", adminRoleId: "100000000000000003", publicUrl: "https://board.test", port: 0,
   databasePath: ":memory:", mediaPath
 };
 
@@ -49,7 +49,7 @@ async function login(member) {
   return { callback, cookie: session };
 }
 
-const member = (id, roles = []) => ({ nick: null, roles, user: { id, username: `user${id}`, global_name: `Name ${id}` } });
+const member = (id, roles = []) => ({ nick: null, roles: ["100000000000000004", ...roles], user: { id, username: `user${id}`, global_name: `Name ${id}` } });
 const call = (cookie, method, url, body) => fetch(`${base}${url}`, {
   method,
   headers: { cookie, "X-Requested-With": "kanban", ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -63,10 +63,14 @@ test("Ohne Anmeldung ist nichts erreichbar", async () => {
   assert.match(page, /Mit Discord anmelden/);
 });
 
-test("Anmeldung: Mitglieder kommen herein, Fremde nicht, falscher State wird abgelehnt", async () => {
+test("Anmeldung: Mitglieder mit Rolle kommen herein, Fremde und Mitglieder ohne Rolle nicht, falscher State wird abgelehnt", async () => {
   const stranger = await login("kein-mitglied");
   assert.equal(stranger.callback.headers.get("location"), "/?fehler=kein-mitglied");
   assert.equal(stranger.cookie, undefined);
+
+  const noRole = await login({ nick: null, roles: [], user: { id: "200000000000000009", username: "ohne", global_name: null } });
+  assert.equal(noRole.callback.headers.get("location"), "/?fehler=kein-mitglied");
+  assert.equal(noRole.cookie, undefined);
 
   nextMember = member("200000000000000001");
   const forged = await fetch(`${base}/auth/callback?code=abc&state=falsch`, { redirect: "manual", headers: { cookie: "kanban_oauth=anders" } });

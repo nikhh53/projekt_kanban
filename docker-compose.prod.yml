@@ -8,6 +8,7 @@ services:
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?DISCORD_CLIENT_ID must be set in .env.production}
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:?DISCORD_CLIENT_SECRET must be set in .env.production}
       DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:?DISCORD_GUILD_ID must be set in .env.production}
+      MEMBER_ROLE_ID: ${MEMBER_ROLE_ID:?MEMBER_ROLE_ID must be set in .env.production}
       ADMIN_ROLE_ID: ${ADMIN_ROLE_ID:?ADMIN_ROLE_ID must be set in .env.production}
       PUBLIC_URL: ${PUBLIC_URL:?PUBLIC_URL must be set in .env.production}
       PORT: 4000

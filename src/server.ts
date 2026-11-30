@@ -17,7 +17,7 @@ const STATE_COOKIE = "kanban_oauth";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const LOGIN_ERRORS: Record<string, string> = {
-  "kein-mitglied": "Du bist nicht Mitglied des Klassen-Servers. Das Board ist nur für die Klasse.",
+  "kein-mitglied": "Du hast keinen Zugang. Das Board ist nur für Mitglieder mit der passenden Rolle auf dem Klassen-Server.",
   fehler: "Die Anmeldung über Discord hat nicht geklappt. Bitte versuche es noch einmal."
 };
 
