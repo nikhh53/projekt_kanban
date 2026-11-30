@@ -1,7 +1,7 @@
 # Projekt Kanban
 
-Kanban-Board für das Projekt Fahrschulsim (projekt-fahrschulsim.nq-development.de). Eigenständig und ohne NQ-Anbindung.
-Angemeldet wird per Discord, hinein kommt nur, wer Mitglied des Klassen-Servers ist.
+Kanban-Board für das Projekt Fahrschulsim (projekt-fahrschulsim.nq-development.de). Eigenständig und ohne NQ-Anbindung, im Aussehen wie das NQ-Kanban.
+Angemeldet wird per Discord, hinein kommt nur, wer auf dem Klassen-Server die Zugangsrolle hat.
 
 - Fünf Spalten: Backlog, Geplant, In Arbeit, Review, Erledigt. Karten per Drag & Drop verschieben.
 - Aufgaben mit Titel, Beschreibung, Priorität, Zuständigem, Fälligkeit (Ampel nach Berliner Datum) und bis zu 12 Bildern.
