@@ -1,0 +1,20 @@
+{
+  "name": "projekt-kanban",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kanban-Board für das Projekt Fahrschulsim. Anmeldung über Discord, nur für Mitglieder des Klassen-Servers.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.client.json",
+    "start": "node dist/server/index.js",
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "7.0.2"
+  }
+}
